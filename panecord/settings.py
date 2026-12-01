@@ -48,7 +48,7 @@ class Settings:
     highlight: bool = False
     ffmpeg: str = ""                # a chosen ffmpeg.exe, "" = find it
     seen_tray_tip: bool = False
-    auto_update: bool = True        # download and install new versions from GitHub by itself
+    auto_update: bool = True        # check GitHub for a new version and offer it in the window
 
     @property
     def path(self) -> Path:

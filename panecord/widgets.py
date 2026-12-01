@@ -7,9 +7,9 @@ import math
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QLabel, QPushButton, QWidget
+from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
-from panecord.theme import INK, INK_2, LINE, RED, number_font, rgba
+from panecord.theme import AMBER, GREEN, INK, INK_2, LINE, RED, css, number_font, rgba
 
 
 class FrameArt(QWidget):
@@ -148,3 +148,72 @@ def segments(options: list[tuple[str, object]], current, on_pick) -> QWidget:
 
 
 
+
+
+class UpdateBanner(QWidget):
+    """The notice at the bottom of the main window when a newer Panecord is
+    out: what's new is one click away, and Update downloads and installs it."""
+
+    def __init__(self, on_update, on_notes):
+        super().__init__()
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 14, 0, 0)   # the gap above it goes away with it
+        card = QWidget()
+        card.setProperty("card", True)
+        card.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        outer.addWidget(card)
+        row = QHBoxLayout(card)
+        row.setContentsMargins(14, 11, 11, 11)
+        row.setSpacing(12)
+        self.dot = QLabel()
+        self.dot.setFixedSize(8, 8)
+        self.dot.setStyleSheet(f"background: {css(RED)}; border-radius: 4px;")
+        row.addWidget(self.dot, 0, Qt.AlignmentFlag.AlignVCenter)
+        text = QVBoxLayout()
+        text.setSpacing(1)
+        self.title = QLabel()
+        self.title.setStyleSheet(f"color: {css(INK)}; font-size: 13px; font-weight: 600;")
+        self.sub = QLabel()
+        self.sub.setProperty("muted", True)
+        self.sub.setWordWrap(True)
+        text.addWidget(self.title)
+        text.addWidget(self.sub)
+        row.addLayout(text, 1)
+        self.notes = QPushButton("What's new")
+        self.notes.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.notes.clicked.connect(on_notes)
+        self.button = QPushButton("Update")
+        self.button.setProperty("primary", True)
+        self.button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.button.clicked.connect(on_update)
+        row.addWidget(self.notes, 0, Qt.AlignmentFlag.AlignVCenter)
+        row.addWidget(self.button, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.hide()
+
+    def _show(self, dot, title: str, sub: str, button: str | None, enabled: bool = True, notes: bool = True):
+        self.dot.setStyleSheet(f"background: {css(dot)}; border-radius: 4px;")
+        self.title.setText(title)
+        self.sub.setText(sub)
+        self.button.setVisible(button is not None)
+        if button is not None:
+            self.button.setText(button)
+            self.button.setEnabled(enabled)
+        self.notes.setVisible(notes)
+        self.show()
+
+    def available(self, version: str):
+        self._show(RED, f"Panecord {version} is out", "Keeps your settings.", "Update")
+
+    def downloading(self, version: str, fraction: float):
+        self._show(RED, f"Downloading Panecord {version}…", f"{int(fraction * 100)}% downloaded",
+                   "Updating…", enabled=False, notes=False)
+
+    def installing(self, version: str):
+        self._show(RED, f"Installing Panecord {version}…", "Panecord opens again in a moment.",
+                   "Updating…", enabled=False, notes=False)
+
+    def failed(self, version: str, why: str):
+        self._show(AMBER, f"Couldn't update to {version}", why, "Try again")
+
+    def updated(self, version: str):
+        self._show(GREEN, f"Updated to Panecord {version}", "You're on the newest version.", None, notes=False)

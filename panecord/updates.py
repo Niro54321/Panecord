@@ -1,11 +1,11 @@
-"""Keeps Panecord up to date from its GitHub releases.
+"""Tells the user when a newer Panecord is out, and updates it when they ask.
 
 A few seconds after start and then every few hours it asks GitHub for the
 latest release of Niro54321/Panecord. Nothing about the user or their files is
-sent. When a newer version is out it downloads the release's installer
-(checked against the SHA-256 GitHub lists for it) and, as soon as Panecord is
-not recording, runs it quietly. The installer replaces the files and starts
-Panecord again, which then shows "Updated to …".
+sent. A newer version shows a notice at the bottom of the Panecord window;
+nothing is downloaded or installed until the user presses Update. Then it
+downloads the release's installer (checked against the SHA-256 GitHub lists
+for it), runs it quietly, and Panecord starts again on the new version.
 """
 
 from __future__ import annotations
@@ -53,8 +53,9 @@ def fetch_latest(url: str = LATEST, timeout: float = 15) -> dict | None:
             "sha256": digest.split(":", 1)[1].lower() if digest.startswith("sha256:") else ""}
 
 
-def download(release: dict) -> Path:
-    """The installer in a new temp folder, after its checksum matched."""
+def download(release: dict, progress=None) -> Path:
+    """The installer in a new temp folder, after its checksum matched.
+    progress(fraction) is called while it downloads."""
     if not release["installer"].startswith(f"https://github.com/{REPO}/releases/download/"):
         raise ValueError("unexpected download address")
     if not release["sha256"]:
@@ -64,9 +65,14 @@ def download(release: dict) -> Path:
     sha = hashlib.sha256()
     request = urllib.request.Request(release["installer"], headers={"User-Agent": HEADERS["User-Agent"]})
     with urllib.request.urlopen(request, timeout=120) as response, open(target, "wb") as out:
-        while chunk := response.read(1 << 20):
+        total = int(response.headers.get("Content-Length") or 0)
+        done = 0
+        while chunk := response.read(1 << 18):
             sha.update(chunk)
             out.write(chunk)
+            done += len(chunk)
+            if progress and total:
+                progress(done / total)
     if sha.hexdigest() != release["sha256"]:
         target.unlink(missing_ok=True)
         raise ValueError("the download didn't match its checksum")
@@ -83,10 +89,12 @@ def run_installer(path: Path, version: str) -> None:
 class Updater(QObject):
     """Checks and downloads in a background thread, reports on the Qt thread."""
 
-    found = Signal(dict)         # a newer release (download starting)
-    ready = Signal(dict, object)  # release, Path of its checked installer
-    latest = Signal()            # asked by hand, and this is the newest
-    failed = Signal(str, bool)   # text, asked by hand
+    found = Signal(dict)          # a newer release is out
+    latest = Signal()             # asked by hand, and this is the newest
+    failed = Signal(str, bool)    # text, asked by hand
+    progress = Signal(float)      # 0..1 while downloading
+    downloaded = Signal(object)   # Path of the checked installer
+    download_failed = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -99,22 +107,26 @@ class Updater(QObject):
 
         def work():
             try:
-                try:
-                    release = fetch_latest()
-                except Exception:
-                    self.failed.emit("Couldn't reach GitHub to check for updates.", by_hand)
-                    return
-                if release is None:
-                    self.failed.emit("Couldn't find the latest release on GitHub.", by_hand)
-                elif newer(release["version"]):
-                    self.found.emit(release)
-                    try:
-                        self.ready.emit(release, download(release))
-                    except Exception as e:
-                        self.failed.emit(f"Couldn't download Panecord {release['version']}: {e}", by_hand)
-                elif by_hand:
-                    self.latest.emit()
+                release = fetch_latest()
+            except Exception:
+                self.failed.emit("Couldn't reach GitHub to check for updates.", by_hand)
+                return
             finally:
                 self.busy = False
+            if release is None:
+                self.failed.emit("Couldn't find the latest release on GitHub.", by_hand)
+            elif newer(release["version"]):
+                self.found.emit(release)
+            elif by_hand:
+                self.latest.emit()
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def fetch(self, release: dict) -> None:
+        def work():
+            try:
+                self.downloaded.emit(download(release, self.progress.emit))
+            except Exception as e:
+                self.download_failed.emit(str(e) or type(e).__name__)
 
         threading.Thread(target=work, daemon=True).start()

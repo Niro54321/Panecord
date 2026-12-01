@@ -172,7 +172,7 @@ class SettingsWindow(GlassWindow):
         self.autostart.setChecked(starts_with_windows())
         self.autostart.toggled.connect(set_start_with_windows)
         check(g, self.autostart)
-        self.auto_update = QCheckBox("Update Panecord by itself when a new version is out")
+        self.auto_update = QCheckBox("Tell me when a new version is out")
         self.auto_update.setChecked(settings.auto_update)
         self.auto_update.toggled.connect(lambda v: self._set("auto_update", v))
         check(g, self.auto_update)
