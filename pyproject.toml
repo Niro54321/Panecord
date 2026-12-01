@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "panecord"
+version = "1.0.0"
+description = "Record only the part of the screen you choose. Windows, GPU-encoded MP4 or GIF."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = [
+    "PySide6-Essentials>=6.7",
+    "Pillow>=11.0",
+    "comtypes>=1.4",
+]
+
+[project.optional-dependencies]
+dev = ["pyinstaller>=6.10", "pyflakes", "numpy", "psutil"]
+
+[project.gui-scripts]
+panecord = "panecord.app:main"
+
+[tool.setuptools.packages.find]
+include = ["panecord*"]
