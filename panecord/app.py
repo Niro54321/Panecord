@@ -115,9 +115,16 @@ class MainWindow(GlassWindow):
             self.get_ffmpeg.hide()
         self.fit(self.WIDTH)
 
+    def clear_updated(self):
+        if self.banner.state == "updated":
+            self.banner.hide()
+            self.banner.state = ""
+            self.fit(self.WIDTH)
+
     def closeEvent(self, event):
         event.ignore()
         self.hide()
+        self.clear_updated()
         self.app.tray_tip()
 
 
@@ -234,8 +241,14 @@ class Panecord(QObject):
         self.update_timer.start()
         QTimer.singleShot(updates.FIRST_CHECK_MS, self._auto_check)
         if updated_to:
-            QTimer.singleShot(0, lambda: (self.main.banner.updated(updated_to), self.main.fit(self.main.WIDTH),
-                                          self.show_main()))
+            QTimer.singleShot(0, lambda: self._show_updated(updated_to))
+
+    def _show_updated(self, version: str):
+        """Right after an update: say so for a few seconds, then the notice goes away."""
+        self.main.banner.updated(version)
+        self.main.fit(self.main.WIDTH)
+        self.show_main()
+        QTimer.singleShot(6000, self.main.clear_updated)
 
     def _notify(self, title: str, text: str, warning: bool = False):
         self.tray.showMessage(title, text, QSystemTrayIcon.MessageIcon.Warning if warning else app_icon(), 6000)

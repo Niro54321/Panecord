@@ -188,9 +188,11 @@ class UpdateBanner(QWidget):
         self.button.clicked.connect(on_update)
         row.addWidget(self.notes, 0, Qt.AlignmentFlag.AlignVCenter)
         row.addWidget(self.button, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.state = ""
         self.hide()
 
     def _show(self, dot, title: str, sub: str, button: str | None, enabled: bool = True, notes: bool = True):
+        self.state = "updated" if button is None else "offer"
         self.dot.setStyleSheet(f"background: {css(dot)}; border-radius: 4px;")
         self.title.setText(title)
         self.sub.setText(sub)

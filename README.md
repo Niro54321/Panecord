@@ -55,7 +55,7 @@ cursor highlight, microphone and PC-sound devices, the save folder, starting wit
 
 ## Install
 
-Download `Panecord-Setup-1.0.2.exe` from [Releases](https://github.com/Niro54321/Panecord/releases) and run
+Download `Panecord-Setup-1.0.3.exe` from [Releases](https://github.com/Niro54321/Panecord/releases) and run
 it. It installs for your user only (no admin prompt). The installer is not code-signed, so Windows
 SmartScreen may warn you: choose **More info → Run anyway**.
 
