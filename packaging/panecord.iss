@@ -51,6 +51,8 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 [Run]
 Filename: "winget.exe"; Parameters: "install --id Gyan.FFmpeg --exact --source winget --silent --accept-package-agreements --accept-source-agreements"; StatusMsg: "Downloading FFmpeg..."; Tasks: ffmpeg; Flags: runhidden waituntilterminated
 Filename: "{app}\Panecord.exe"; Description: "Start Panecord now"; Flags: nowait postinstall skipifsilent
+; an update from inside Panecord runs with /UPDATEDTO=<version>: start it again afterwards
+Filename: "{app}\Panecord.exe"; Parameters: "--background --updated {param:UPDATEDTO|}"; Flags: nowait runasoriginaluser; Check: RestartAfterUpdate
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/IM Panecord.exe /F"; Flags: runhidden; RunOnceId: "StopPanecord"
@@ -58,6 +60,11 @@ Filename: "{sys}\taskkill.exe"; Parameters: "/IM Panecord.exe /F"; Flags: runhid
 [Code]
 const
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
+
+function RestartAfterUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:UPDATEDTO|}') <> '';
+end;
 
 function NeedsFFmpeg: Boolean;
 begin

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "panecord"
-version = "1.0.0"
+version = "1.0.1"
 description = "Record only the part of the screen you choose. Windows, GPU-encoded MP4 or GIF."
 readme = "README.md"
 license = "MIT"

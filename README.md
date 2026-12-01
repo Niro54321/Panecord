@@ -51,16 +51,24 @@ Recordings are saved in `Videos\Panecord`.
 ![Settings window](docs/settings.png)
 
 Shortcuts (record/stop and pause), 30 or 60 fps, quality, encoder, MP4 or GIF, mouse pointer on or off,
-cursor highlight, microphone and PC-sound devices, the save folder, and starting with Windows.
+cursor highlight, microphone and PC-sound devices, the save folder, starting with Windows, and automatic updates.
 
 ## Install
 
-Download `Panecord-Setup-1.0.0.exe` from [Releases](https://github.com/Niro54321/Panecord/releases) and run
+Download `Panecord-Setup-1.0.1.exe` from [Releases](https://github.com/Niro54321/Panecord/releases) and run
 it. It installs for your user only (no admin prompt). The installer is not code-signed, so Windows
 SmartScreen may warn you: choose **More info → Run anyway**.
 
 Panecord needs **FFmpeg 6 or newer** (for Desktop Duplication). The installer offers to download it with
 winget (`Gyan.FFmpeg`). Requirements: Windows 10 2004 or newer (64-bit), Windows 11 recommended.
+
+### Updates
+
+Panecord updates itself. A few seconds after it starts, and every six hours, it asks GitHub for the latest
+release; nothing about you or your recordings is sent. When a newer version is out it downloads the installer,
+checks it against the SHA-256 that GitHub lists for it, and installs it quietly as soon as you're not
+recording. Panecord comes back in the tray and a notification tells you which version you're on now. You can
+turn this off in Settings, or use **Check for updates** in the tray menu.
 
 ## Run from source
 

@@ -124,7 +124,7 @@ class Panecord(QObject):
     finished = Signal(object, str)
     found = Signal()
 
-    def __init__(self, qapp: QApplication, background: bool):
+    def __init__(self, qapp: QApplication, background: bool, updated_to: str = ""):
         super().__init__()
         self.qapp = qapp
         self.s = Settings.load()
@@ -170,11 +170,16 @@ class Panecord(QObject):
         menu.addAction(QAction("Settings", menu, triggered=self.open_settings))
         menu.addAction(QAction("Show Panecord", menu, triggered=self.show_main))
         menu.addSeparator()
+        self.act_update = QAction("Check for updates", menu, triggered=self.check_updates)
+        menu.addAction(self.act_update)
         menu.addAction(QAction("Quit", menu, triggered=self.quit))
         self.menu = menu
         self.tray.setContextMenu(menu)
         self.tray.activated.connect(self._tray_click)
+        self.tray.messageClicked.connect(self._message_clicked)
         self.tray.show()
+        self.message_page = ""      # a page to open when the last tray message is clicked
+        self._start_updates(updated_to)
 
         self.main = MainWindow(self)
         if not background:
@@ -209,6 +214,84 @@ class Panecord(QObject):
                           "--accept-package-agreements --accept-source-agreements && echo. && "
                           "echo Done. Close this window and restart Panecord."],
                          creationflags=subprocess.CREATE_NEW_CONSOLE)
+
+    # ---------------------------------------------------------- updates
+
+    def _start_updates(self, updated_to: str):
+        from panecord import updates
+
+        self.pending_update = None  # (release, installer) waiting for Panecord to be idle
+        self.updater = updates.Updater(self)
+        self.updater.found.connect(self._update_found)
+        self.updater.ready.connect(self._update_ready)
+        self.updater.latest.connect(lambda: self._notify(
+            "Panecord is up to date", f"You have the latest version ({__version__})."))
+        self.updater.failed.connect(self._update_failed)
+        self.update_timer = QTimer(self, interval=updates.CHECK_EVERY_MS, timeout=self._auto_check)
+        self.update_timer.start()
+        self.install_timer = QTimer(self, interval=30 * 1000, timeout=self._install_when_idle)
+        QTimer.singleShot(updates.FIRST_CHECK_MS, self._auto_check)
+        if updated_to:
+            QTimer.singleShot(1500, lambda: self._notify(
+                f"Panecord updated to {updated_to}", "Click to see what's new.",
+                f"https://github.com/{updates.REPO}/releases/tag/v{updated_to}"))
+
+    def _notify(self, title: str, text: str, page: str = "", warning: bool = False):
+        self.message_page = page
+        self.tray.showMessage(title, text, QSystemTrayIcon.MessageIcon.Warning if warning else app_icon(), 8000)
+
+    def _message_clicked(self):
+        if self.message_page:
+            os.startfile(self.message_page)
+
+    def _auto_check(self):
+        if self.s.auto_update and self.pending_update is None:
+            self.updater.check()
+
+    def check_updates(self):
+        if self.pending_update is not None:
+            self._install_when_idle(by_hand=True)
+        else:
+            self.updater.check(by_hand=True)
+
+    def _update_found(self, release: dict):
+        self.act_update.setText(f"Downloading Panecord {release['version']}…")
+        self.act_update.setEnabled(False)
+
+    def _update_failed(self, text: str, by_hand: bool):
+        self.act_update.setText("Check for updates")
+        self.act_update.setEnabled(True)
+        if by_hand:
+            self._notify("Panecord", text, warning=True)
+
+    def _update_ready(self, release: dict, installer):
+        self.pending_update = (release, installer)
+        self.act_update.setText(f"Install Panecord {release['version']} now")
+        self.act_update.setEnabled(True)
+        self._install_when_idle()
+        if self.pending_update is not None:  # busy: it installs once the recording is over
+            self._notify(f"Panecord {release['version']} is ready",
+                         "It installs by itself as soon as you're not recording.", release["page"])
+            self.install_timer.start()
+
+    def _busy(self) -> bool:
+        windows = [self.main, self.settings_win, *self.done_windows]
+        return self.mode != "idle" or any(w is not None and w.isVisible() for w in windows)
+
+    def _install_when_idle(self, by_hand: bool = False):
+        if self.pending_update is None:
+            self.install_timer.stop()
+            return
+        if self.mode != "idle" or (self._busy() and not by_hand):
+            return
+        from panecord.updates import run_installer
+
+        release, installer = self.pending_update
+        self.install_timer.stop()
+        self._notify(f"Updating Panecord to {release['version']}",
+                     "Panecord closes for a few seconds and comes back in the tray.")
+        run_installer(installer, release["version"])
+        QTimer.singleShot(1500, self.quit)  # the installer replaces the files, then starts Panecord again
 
     # ---------------------------------------------------------- windows
 
@@ -575,7 +658,8 @@ def main(argv: list[str] | None = None) -> int:
     server = QLocalServer()
     server.listen(SERVER)
 
-    app = Panecord(qapp, background="--background" in argv)
+    updated_to = argv[argv.index("--updated") + 1] if "--updated" in argv[:-1] else ""
+    app = Panecord(qapp, background="--background" in argv, updated_to=updated_to)
 
     def incoming():
         sock = server.nextPendingConnection()
